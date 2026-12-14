@@ -7,19 +7,27 @@ The smallest real subscription product, on a Stripe **sandbox**. It is for:
 
 Stripe is the only store. A "user" is a Stripe customer found by email; there is no database and no password.
 
+## Stack
+
+- **Next.js 16** (App Router, TypeScript, Cache Components on), React 19.
+- **Server Actions** (`app/actions.ts`) for sign-in, Checkout, the portal and every subscription change. Each one checks the signed-in customer owns the subscription.
+- **Route Handler** `app/api/webhook/route.ts` for Stripe webhooks (signature verified when `STRIPE_WEBHOOK_SECRET` is set).
+- **`stripe`** Node SDK; `lib/stripe.ts` refuses anything but an `sk_test_` key.
+- Pages read cookies inside `<Suspense>`, as Cache Components requires. The Stripe SDK reads the clock, so `lib/session.ts` calls `await io()` before it.
+
 ## Run it
 
 ```bash
 cp .env.example .env          # put your sk_test_ key in it
 npm install
 npm run stripe:setup          # creates Basic/Pro products, prices and a portal config (safe to rerun)
-npm start                     # http://localhost:4242
+npm run dev                   # http://localhost:4242 (or: npm run build && npm start)
 ```
 
 Webhooks (in a second terminal; needs the [Stripe CLI](https://docs.stripe.com/stripe-cli), no login: it uses the key in `.env`):
 
 ```bash
-npm run webhooks              # forwards sandbox events to localhost:4242/webhook
+npm run webhooks              # forwards sandbox events to localhost:4242/api/webhook
 ```
 
 Received events are appended to `data/events.jsonl` and shown on the Account page.

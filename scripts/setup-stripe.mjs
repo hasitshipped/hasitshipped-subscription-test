@@ -1,8 +1,8 @@
 // Creates the test catalogue in the Stripe sandbox (idempotent: safe to run again).
 // Products and prices are found by lookup_key, so nothing is duplicated.
-const fs = require("node:fs");
-const path = require("node:path");
-const Stripe = require("stripe");
+import fs from "node:fs";
+import path from "node:path";
+import Stripe from "stripe";
 
 if (!process.env.STRIPE_SECRET_KEY?.startsWith("sk_test_")) {
   console.error("STRIPE_SECRET_KEY must be a sandbox/test key (sk_test_...). Set it in .env.");
@@ -48,7 +48,7 @@ async function main() {
   }
 
   // A Customer Portal configuration, so "Manage billing" works without dashboard setup.
-  const setupFile = path.join(__dirname, "..", "data", "stripe-setup.json");
+  const setupFile = path.join(import.meta.dirname, "..", "data", "stripe-setup.json");
   const previous = fs.existsSync(setupFile) ? JSON.parse(fs.readFileSync(setupFile, "utf8")) : {};
   let portalConfigurationId = previous.portalConfigurationId;
   if (!portalConfigurationId) {

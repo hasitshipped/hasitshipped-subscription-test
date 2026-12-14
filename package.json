@@ -1,20 +1,28 @@
 {
   "name": "subscription-test-app",
-  "version": "1.0.0",
+  "version": "0.1.0",
   "description": "Minimal Stripe subscription app for testing cancel flows (Churnkey) and win-back",
-  "main": "server.js",
   "scripts": {
-    "start": "node --env-file=.env server.js",
-    "dev": "node --env-file=.env --watch server.js",
-    "stripe:setup": "node --env-file=.env scripts/setup-stripe.js",
-    "webhooks": "node --env-file=.env scripts/webhooks.js"
+    "dev": "next dev -p 4242",
+    "build": "next build",
+    "start": "next start -p 4242",
+    "lint": "eslint",
+    "stripe:setup": "node --env-file=.env scripts/setup-stripe.mjs",
+    "webhooks": "node --env-file=.env scripts/webhooks.mjs"
   },
-  "license": "ISC",
-  "type": "commonjs",
   "dependencies": {
-    "cookie-parser": "^1.4.7",
-    "express": "^5.3.0",
+    "next": "^16.5.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "stripe": "^23.3.0"
   },
-  "private": true
+  "private": true,
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "eslint": "^10.17.0",
+    "eslint-config-next": "^16.5.1",
+    "typescript": "^5.9.3"
+  }
 }

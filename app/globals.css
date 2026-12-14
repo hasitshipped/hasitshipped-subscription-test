@@ -1,0 +1,33 @@
+:root {
+  --fg: #1a1a1a;
+  --muted: #666;
+  --line: #e3e3e3;
+  --accent: #4f46e5;
+  --bad: #b42318;
+  --ok: #067647;
+}
+* { box-sizing: border-box; }
+body { font: 15px/1.5 system-ui, sans-serif; color: var(--fg); margin: 0; background: #fafafa; }
+header { display: flex; gap: 16px; align-items: center; padding: 14px 24px; border-bottom: 1px solid var(--line); background: #fff; }
+header .brand { margin-right: auto; font-weight: 700; color: var(--fg); text-decoration: none; }
+header a { color: var(--fg); }
+main { max-width: 880px; margin: 32px auto; padding: 0 24px; }
+.card { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 20px; margin-bottom: 16px; }
+.plans { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; }
+button, .btn {
+  font: inherit; padding: 8px 14px; border-radius: 8px; border: 1px solid var(--line); background: #fff;
+  cursor: pointer; color: var(--fg); text-decoration: none; display: inline-block;
+}
+.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.danger { color: var(--bad); border-color: #f3c3bd; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+form { display: inline; }
+input { font: inherit; padding: 8px; border: 1px solid var(--line); border-radius: 8px; min-width: 260px; }
+.muted { color: var(--muted); }
+.pill { font-size: 12px; padding: 2px 8px; border-radius: 99px; background: #eef; border: 1px solid #dde; margin-left: 6px; }
+.pill.canceled, .pill.past_due, .pill.unpaid, .pill.ending { background: #fef3f2; border-color: #fecdca; color: var(--bad); }
+.pill.active, .pill.trialing { background: #ecfdf3; border-color: #abefc6; color: var(--ok); }
+.notice { padding: 10px 14px; border-radius: 8px; background: #eef4ff; border: 1px solid #c7d7fe; margin-bottom: 16px; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+td, th { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+code { font-size: 12px; background: #f2f2f2; padding: 1px 5px; border-radius: 4px; }
