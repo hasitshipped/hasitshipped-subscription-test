@@ -25,8 +25,10 @@ function churnkey(): { client: Churnkey; mode: ChurnkeyMode } | null {
   const appId = process.env.CHURNKEY_APP_ID;
   const apiKey = process.env.CHURNKEY_API_KEY;
   if (!appId || !apiKey) return null;
-  // Our Stripe account is a Stripe Sandbox, so Churnkey must route billing to it.
-  const mode = (process.env.CHURNKEY_MODE as ChurnkeyMode | undefined) ?? "sandbox";
+  // Our Stripe Sandbox (acct_1Ukhvl…) is connected in Churnkey through a test-mode key, so
+  // Churnkey serves it as "test". "sandbox" answers "No Stripe account connected for sandbox
+  // mode" and "live" refuses a test account.
+  const mode = (process.env.CHURNKEY_MODE as ChurnkeyMode | undefined) ?? "test";
   return { client: new Churnkey({ appId, apiKey, mode }), mode };
 }
 
