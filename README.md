@@ -36,7 +36,18 @@ The handler logs each event. The Account page shows the customer's recent events
 
 - Sign in with any email → subscribe through Stripe Checkout (card `4242 4242 4242 4242`).
 - On **Account**: cancel at period end, keep (undo), cancel now, pause/resume payments, switch plan, open the Stripe Customer Portal.
-- **Cancel subscription (Churnkey)** appears once `CHURNKEY_APP_ID` and `CHURNKEY_API_KEY` are set. The server signs the customer id with HMAC-SHA256 (`authHash`) as Churnkey requires, and opens the flow in `test` mode. Churnkey must also be connected to the same Stripe sandbox in its dashboard so it can cancel, pause or discount.
+- **Cancel subscription (Churnkey SDK)** opens Churnkey's cancel flow. See below.
+
+## Churnkey cancel flow (React SDK)
+
+Churnkey offers three installs: a **Hosted** page you redirect to, an **Embedded** script tag (`window.churnkey.init`), and the **React SDK** (`@churnkey/react` with `@churnkey/node` on the server). This app uses the SDK. The code is in `app/churnkey/`.
+
+It runs in one of two modes:
+
+- **Token mode**, when `CHURNKEY_APP_ID` and `CHURNKEY_API_KEY` are set. Each click calls a server action that checks the subscription belongs to the signed-in customer and signs a fresh session token (`createToken`, a local HMAC). The flow shown is the one built in the Churnkey dashboard, and Churnkey makes the Stripe change itself, so Churnkey must be connected to this Stripe Sandbox (Churnkey → Settings → Billing Provider → Connect Stripe Sandbox). `CHURNKEY_MODE` defaults to `sandbox` for that reason. The component defines no `handle*` callbacks on purpose: defining one takes that action back from Churnkey.
+- **Local mode**, without keys. The steps are defined in `app/churnkey/cancel-flow.tsx` (survey; "Too expensive" offers 20% off for 3 months, "Not using it enough" offers a pause), and `handleDiscount`, `handlePause` and `handleCancel` call this app's server actions. Nothing is sent to Churnkey. The coupon `save20_3m` is created by `npm run stripe:setup`.
+
+Coupons that a Churnkey dashboard flow offers must also exist in this Stripe Sandbox.
 
 ## Useful test cards
 

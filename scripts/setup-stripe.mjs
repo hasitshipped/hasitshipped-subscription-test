@@ -45,6 +45,16 @@ async function main() {
     (productIds[productId] ??= []).push(price.id);
   }
 
+  // The discount the Churnkey SDK's local-mode flow offers (app/churnkey/cancel-flow.tsx).
+  // Coupons used by a Churnkey dashboard flow must exist in this Stripe account too.
+  try {
+    await stripe.coupons.retrieve("save20_3m");
+    console.log("found coupon  save20_3m");
+  } catch {
+    await stripe.coupons.create({ id: "save20_3m", name: "20% off for 3 months", percent_off: 20, duration: "repeating", duration_in_months: 3 });
+    console.log("created coupon save20_3m");
+  }
+
   // A Customer Portal configuration, so "Manage billing" works without dashboard setup.
   // The app finds it by this metadata key, so nothing is written to disk.
   const portals = await stripe.billingPortal.configurations.list({ active: true, limit: 100 });

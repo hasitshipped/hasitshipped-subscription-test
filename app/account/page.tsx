@@ -1,4 +1,3 @@
-import crypto from "node:crypto";
 import { Suspense } from "react";
 import Link from "next/link";
 import type Stripe from "stripe";
@@ -12,7 +11,8 @@ import {
   switchPlan,
 } from "../actions";
 import { Notice } from "../notice";
-import { ChurnkeyCancelButton, ConfirmButton, type ChurnkeyConfig } from "./client-buttons";
+import { ConfirmButton } from "./client-buttons";
+import { ChurnkeyCancel } from "../churnkey/cancel-flow";
 import { requireCustomer } from "@/lib/session";
 import { PLANS, getCatalog, recentEvents, stripe, type Catalog } from "@/lib/stripe";
 
@@ -20,22 +20,17 @@ const date = (unix?: number | null) => (unix ? new Date(unix * 1000).toISOString
 const money = (cents: number | null, currency: string) => `${((cents ?? 0) / 100).toFixed(2)} ${currency.toUpperCase()}`;
 const isClosed = (s: Stripe.Subscription) => s.status === "canceled" || s.status === "incomplete_expired";
 
-function churnkeyConfig(customerId: string, subscriptionId?: string): ChurnkeyConfig | null {
-  const appId = process.env.CHURNKEY_APP_ID;
-  const apiKey = process.env.CHURNKEY_API_KEY;
-  if (!appId || !apiKey) return null;
-  // Churnkey verifies the customer with an HMAC-SHA256 of the customer id, keyed by the API key.
-  const authHash = crypto.createHmac("sha256", apiKey).update(customerId).digest("hex");
-  return { appId, customerId, subscriptionId, authHash };
-}
+// With both set, the Churnkey SDK runs in token mode (dashboard flow, Churnkey runs billing);
+// otherwise in local mode (flow defined in app/churnkey/cancel-flow.tsx).
+const churnkeyTokenMode = () => Boolean(process.env.CHURNKEY_APP_ID && process.env.CHURNKEY_API_KEY);
 
 function SubscriptionCard({
   sub,
-  churnkey,
+  tokenMode,
   prices,
 }: {
   sub: Stripe.Subscription;
-  churnkey: ChurnkeyConfig | null;
+  tokenMode: boolean;
   prices: Catalog["prices"];
 }) {
   const item = sub.items.data[0];
@@ -62,7 +57,7 @@ function SubscriptionCard({
       </div>
       {!closed && (
         <div className="row">
-          {churnkey && <ChurnkeyCancelButton config={{ ...churnkey, subscriptionId: sub.id }} />}
+          <ChurnkeyCancel subscriptionId={sub.id} tokenMode={tokenMode} />
           {ending ? (
             <form action={keepSubscription}>
               {hidden}
@@ -112,7 +107,7 @@ async function Account() {
     recentEvents(customer.id),
   ]);
   const live = subs.data.find((s) => !isClosed(s));
-  const churnkey = churnkeyConfig(customer.id, live?.id);
+  const tokenMode = churnkeyTokenMode();
 
   return (
     <>
@@ -131,17 +126,21 @@ async function Account() {
             Open in Stripe dashboard
           </a>
         </div>
-        {!churnkey && (
-          <p className="muted">
-            Churnkey is not configured: set <code>CHURNKEY_APP_ID</code> and <code>CHURNKEY_API_KEY</code> in{" "}
-            <code>.env</code> to show its cancel flow.
-          </p>
-        )}
+        <p className="muted">
+          {tokenMode ? (
+            <>Churnkey SDK in token mode: the flow comes from your Churnkey dashboard, and Churnkey changes the subscription.</>
+          ) : (
+            <>
+              Churnkey SDK in local mode: the flow is defined in this app and the app changes the subscription. Set{" "}
+              <code>CHURNKEY_APP_ID</code> and <code>CHURNKEY_API_KEY</code> to use your Churnkey dashboard flow.
+            </>
+          )}
+        </p>
       </div>
 
       <h3>Subscriptions</h3>
       {subs.data.length ? (
-        subs.data.map((s) => <SubscriptionCard key={s.id} sub={s} churnkey={churnkey} prices={prices} />)
+        subs.data.map((s) => <SubscriptionCard key={s.id} sub={s} tokenMode={tokenMode} prices={prices} />)
       ) : (
         <div className="card">
           No subscriptions yet.{" "}
