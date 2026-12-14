@@ -1,0 +1,20 @@
+{
+  "name": "subscription-test-app",
+  "version": "1.0.0",
+  "description": "Minimal Stripe subscription app for testing cancel flows (Churnkey) and win-back",
+  "main": "server.js",
+  "scripts": {
+    "start": "node --env-file=.env server.js",
+    "dev": "node --env-file=.env --watch server.js",
+    "stripe:setup": "node --env-file=.env scripts/setup-stripe.js",
+    "webhooks": "node --env-file=.env scripts/webhooks.js"
+  },
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "cookie-parser": "^1.4.7",
+    "express": "^5.3.0",
+    "stripe": "^23.3.0"
+  },
+  "private": true
+}
