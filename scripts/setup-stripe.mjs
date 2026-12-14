@@ -1,7 +1,5 @@
 // Creates the test catalogue in the Stripe sandbox (idempotent: safe to run again).
 // Products and prices are found by lookup_key, so nothing is duplicated.
-import fs from "node:fs";
-import path from "node:path";
 import Stripe from "stripe";
 
 if (!process.env.STRIPE_SECRET_KEY?.startsWith("sk_test_")) {
@@ -48,12 +46,15 @@ async function main() {
   }
 
   // A Customer Portal configuration, so "Manage billing" works without dashboard setup.
-  const setupFile = path.join(import.meta.dirname, "..", "data", "stripe-setup.json");
-  const previous = fs.existsSync(setupFile) ? JSON.parse(fs.readFileSync(setupFile, "utf8")) : {};
-  let portalConfigurationId = previous.portalConfigurationId;
-  if (!portalConfigurationId) {
+  // The app finds it by this metadata key, so nothing is written to disk.
+  const portals = await stripe.billingPortal.configurations.list({ active: true, limit: 100 });
+  const existingPortal = portals.data.find((c) => c.metadata?.subscription_test_app);
+  if (existingPortal) {
+    console.log(`found portal configuration → ${existingPortal.id}`);
+  } else {
     const config = await stripe.billingPortal.configurations.create({
       business_profile: { headline: "Subscription Test App" },
+      metadata: { subscription_test_app: "true" },
       features: {
         customer_update: { enabled: true, allowed_updates: ["email", "address"] },
         invoice_history: { enabled: true },
@@ -74,13 +75,10 @@ async function main() {
         },
       },
     });
-    portalConfigurationId = config.id;
     console.log(`created portal configuration → ${config.id}`);
   }
 
-  fs.mkdirSync(path.dirname(setupFile), { recursive: true });
-  fs.writeFileSync(setupFile, JSON.stringify({ prices, portalConfigurationId }, null, 2) + "\n");
-  console.log(`\nSaved to data/stripe-setup.json. Start the app with: npm start`);
+  console.log("\nThe sandbox is ready. Start the app with: npm run dev");
 }
 
 main().catch((err) => {

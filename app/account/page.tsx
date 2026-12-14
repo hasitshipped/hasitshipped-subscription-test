@@ -14,7 +14,7 @@ import {
 import { Notice } from "../notice";
 import { ChurnkeyCancelButton, ConfirmButton, type ChurnkeyConfig } from "./client-buttons";
 import { requireCustomer } from "@/lib/session";
-import { PLANS, readEvents, readSetup, stripe } from "@/lib/stripe";
+import { PLANS, getCatalog, recentEvents, stripe, type Catalog } from "@/lib/stripe";
 
 const date = (unix?: number | null) => (unix ? new Date(unix * 1000).toISOString().slice(0, 10) : "—");
 const money = (cents: number | null, currency: string) => `${((cents ?? 0) / 100).toFixed(2)} ${currency.toUpperCase()}`;
@@ -29,13 +29,20 @@ function churnkeyConfig(customerId: string, subscriptionId?: string): ChurnkeyCo
   return { appId, customerId, subscriptionId, authHash };
 }
 
-function SubscriptionCard({ sub, churnkey }: { sub: Stripe.Subscription; churnkey: ChurnkeyConfig | null }) {
+function SubscriptionCard({
+  sub,
+  churnkey,
+  prices,
+}: {
+  sub: Stripe.Subscription;
+  churnkey: ChurnkeyConfig | null;
+  prices: Catalog["prices"];
+}) {
   const item = sub.items.data[0];
   const price = item.price;
   const closed = isClosed(sub);
   const ending = sub.cancel_at_period_end || Boolean(sub.cancel_at);
-  const prices = readSetup()?.prices;
-  const otherPlans = PLANS.filter((p) => prices?.[p.key] && prices[p.key] !== price.id);
+  const otherPlans = PLANS.filter((p) => prices[p.key] && prices[p.key] !== price.id);
   const status = sub.pause_collection ? "paused" : sub.status;
   const hidden = <input type="hidden" name="subscription" value={sub.id} />;
 
@@ -99,10 +106,13 @@ function SubscriptionCard({ sub, churnkey }: { sub: Stripe.Subscription; churnke
 
 async function Account() {
   const customer = await requireCustomer();
-  const subs = await stripe.subscriptions.list({ customer: customer.id, status: "all", limit: 20 });
+  const [subs, { prices }, events] = await Promise.all([
+    stripe.subscriptions.list({ customer: customer.id, status: "all", limit: 20 }),
+    getCatalog(),
+    recentEvents(customer.id),
+  ]);
   const live = subs.data.find((s) => !isClosed(s));
   const churnkey = churnkeyConfig(customer.id, live?.id);
-  const events = readEvents(customer.id);
 
   return (
     <>
@@ -131,7 +141,7 @@ async function Account() {
 
       <h3>Subscriptions</h3>
       {subs.data.length ? (
-        subs.data.map((s) => <SubscriptionCard key={s.id} sub={s} churnkey={churnkey} />)
+        subs.data.map((s) => <SubscriptionCard key={s.id} sub={s} churnkey={churnkey} prices={prices} />)
       ) : (
         <div className="card">
           No subscriptions yet.{" "}
@@ -141,7 +151,7 @@ async function Account() {
         </div>
       )}
 
-      <h3>Webhook events</h3>
+      <h3>Stripe events</h3>
       <div className="card">
         {events.length ? (
           <table>
@@ -161,18 +171,14 @@ async function Account() {
                   <td>
                     <code>{e.object}</code>
                   </td>
-                  <td>
-                    {[e.status, e.cancel_at_period_end && "cancel_at_period_end", e.cancellation_reason, e.cancellation_feedback]
-                      .filter(Boolean)
-                      .join(" · ")}
-                  </td>
+                  <td>{e.detail}</td>
                 </tr>
               ))}
             </tbody>
           </table>
         ) : (
           <p className="muted">
-            No webhook events yet. Run <code>npm run webhooks</code> (Stripe CLI) to receive them.
+            No Stripe events for this customer in the last 30 days.
           </p>
         )}
       </div>

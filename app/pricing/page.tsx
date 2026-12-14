@@ -2,11 +2,12 @@ import { Suspense } from "react";
 import { checkout } from "../actions";
 import { Notice } from "../notice";
 import { requireCustomer } from "@/lib/session";
-import { PLANS, readSetup } from "@/lib/stripe";
+import { PLANS, getCatalog } from "@/lib/stripe";
 
 async function Plans() {
   await requireCustomer();
-  if (!readSetup()) {
+  const { prices } = await getCatalog();
+  if (PLANS.some((p) => !prices[p.key])) {
     return (
       <div className="card">
         Run <code>npm run stripe:setup</code> first.

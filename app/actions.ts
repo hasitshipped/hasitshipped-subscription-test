@@ -2,7 +2,7 @@
 
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { APP_URL, PLANS, readSetup, stripe, type PlanKey } from "@/lib/stripe";
+import { PLANS, appUrl, getCatalog, stripe, type PlanKey } from "@/lib/stripe";
 import { COOKIE, requireCustomer } from "@/lib/session";
 
 // Every action is reachable by a direct POST, so each one checks who is signed in
@@ -17,9 +17,9 @@ async function ownSubscription(formData: FormData) {
   return sub;
 }
 
-function priceFor(plan: FormDataEntryValue | null): string | undefined {
+async function priceFor(plan: FormDataEntryValue | null): Promise<string | undefined> {
   const key = PLANS.find((p) => p.key === plan)?.key as PlanKey | undefined;
-  return key && readSetup()?.prices[key];
+  return key && (await getCatalog()).prices[key];
 }
 
 export async function login(formData: FormData) {
@@ -39,14 +39,15 @@ export async function logout() {
 
 export async function checkout(formData: FormData) {
   const customer = await requireCustomer();
-  const price = priceFor(formData.get("plan"));
+  const price = await priceFor(formData.get("plan"));
   if (!price) redirect("/pricing?msg=Unknown%20plan");
+  const origin = await appUrl();
   const session = await stripe.checkout.sessions.create({
     mode: "subscription",
     customer: customer.id,
     line_items: [{ price, quantity: 1 }],
-    success_url: `${APP_URL}/account?msg=${encodeURIComponent("Checkout complete. Your subscription is active.")}`,
-    cancel_url: `${APP_URL}/pricing?msg=${encodeURIComponent("Checkout canceled.")}`,
+    success_url: `${origin}/account?msg=${encodeURIComponent("Checkout complete. Your subscription is active.")}`,
+    cancel_url: `${origin}/pricing?msg=${encodeURIComponent("Checkout canceled.")}`,
   });
   redirect(session.url!);
 }
@@ -55,8 +56,8 @@ export async function openPortal() {
   const customer = await requireCustomer();
   const session = await stripe.billingPortal.sessions.create({
     customer: customer.id,
-    return_url: `${APP_URL}/account`,
-    configuration: readSetup()?.portalConfigurationId,
+    return_url: `${await appUrl()}/account`,
+    configuration: (await getCatalog()).portalConfigurationId,
   });
   redirect(session.url);
 }
@@ -94,7 +95,7 @@ export async function resumePayments(formData: FormData) {
 
 export async function switchPlan(formData: FormData) {
   const sub = await ownSubscription(formData);
-  const price = priceFor(formData.get("plan"));
+  const price = await priceFor(formData.get("plan"));
   if (!price) back("Unknown plan.");
   await stripe.subscriptions.update(sub.id, {
     items: [{ id: sub.items.data[0].id, price }],
