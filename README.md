@@ -30,7 +30,7 @@ Webhooks (in a second terminal; needs the [Stripe CLI](https://docs.stripe.com/s
 npm run webhooks              # forwards sandbox events to localhost:4242/api/webhook
 ```
 
-Received events are appended to `data/events.jsonl` and shown on the Account page.
+The handler logs each event. The Account page shows the customer's recent events from the Stripe Events API, so the app stores nothing itself and runs unchanged on Vercel.
 
 ## What you can do
 

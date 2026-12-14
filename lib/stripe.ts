@@ -1,6 +1,5 @@
 import "server-only";
-import fs from "node:fs";
-import path from "node:path";
+import { headers } from "next/headers";
 import Stripe from "stripe";
 
 const key = process.env.STRIPE_SECRET_KEY;
@@ -10,7 +9,9 @@ if (!key?.startsWith("sk_test_")) {
 
 export const stripe = new Stripe(key);
 
-export const APP_URL = process.env.APP_URL || "http://localhost:4242";
+// Stripe is the only store: the app keeps no files, so it runs the same locally and on Vercel.
+// `npm run stripe:setup` creates what these lookups find.
+export const PORTAL_METADATA_KEY = "subscription_test_app";
 
 export const PLANS = [
   { key: "basic_monthly", name: "Basic", price: "$9 / month", blurb: "For trying things out." },
@@ -20,43 +21,55 @@ export const PLANS = [
 
 export type PlanKey = (typeof PLANS)[number]["key"];
 
-const DATA_DIR = path.join(process.cwd(), "data");
-const SETUP_FILE = path.join(DATA_DIR, "stripe-setup.json");
-export const EVENTS_FILE = path.join(DATA_DIR, "events.jsonl");
+export type Catalog = { prices: Partial<Record<PlanKey, string>>; portalConfigurationId?: string };
 
-type Setup = { prices: Record<PlanKey, string>; portalConfigurationId?: string };
-
-/** The ids `npm run stripe:setup` saved, or null before it has run. */
-export function readSetup(): Setup | null {
-  if (!fs.existsSync(SETUP_FILE)) return null;
-  return JSON.parse(fs.readFileSync(SETUP_FILE, "utf8"));
+/** Plan prices by lookup_key, and the portal configuration tagged by the setup script. */
+export async function getCatalog(): Promise<Catalog> {
+  const [prices, portals] = await Promise.all([
+    stripe.prices.list({ lookup_keys: PLANS.map((p) => p.key), active: true, limit: 10 }),
+    stripe.billingPortal.configurations.list({ active: true, limit: 100 }),
+  ]);
+  return {
+    prices: Object.fromEntries(prices.data.map((p) => [p.lookup_key, p.id])),
+    portalConfigurationId: portals.data.find((c) => c.metadata?.[PORTAL_METADATA_KEY])?.id,
+  };
 }
 
-export type LoggedEvent = {
+/** This deployment's origin (localhost or the Vercel domain), for Stripe's return URLs. */
+export async function appUrl(): Promise<string> {
+  const h = await headers();
+  const host = h.get("x-forwarded-host") ?? h.get("host") ?? "localhost:4242";
+  const proto = h.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https");
+  return `${proto}://${host}`;
+}
+
+export type CustomerEvent = {
   id: string;
   type: string;
   created: number;
-  customer: string | null;
   object: string;
-  status: string | null;
-  cancel_at_period_end: boolean | null;
-  cancellation_reason: string | null;
-  cancellation_feedback: string | null;
+  detail: string;
 };
 
-export function appendEvent(event: LoggedEvent) {
-  fs.mkdirSync(DATA_DIR, { recursive: true });
-  fs.appendFileSync(EVENTS_FILE, JSON.stringify(event) + "\n");
-}
-
-export function readEvents(customerId: string, limit = 25): LoggedEvent[] {
-  if (!fs.existsSync(EVENTS_FILE)) return [];
-  return fs
-    .readFileSync(EVENTS_FILE, "utf8")
-    .split("\n")
-    .filter(Boolean)
-    .map((line) => JSON.parse(line) as LoggedEvent)
-    .filter((e) => e.customer === customerId)
-    .slice(-limit)
-    .reverse();
+/** The customer's recent Stripe events (from the Events API, last 30 days). */
+export async function recentEvents(customerId: string, limit = 25): Promise<CustomerEvent[]> {
+  const events = await stripe.events.list({ limit: 100 });
+  return events.data
+    .map((event): CustomerEvent | null => {
+      // Loosely typed on purpose: every event type has a different object.
+      const obj = event.data.object as unknown as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+      const owner = typeof obj.customer === "string" ? obj.customer : obj.object === "customer" ? obj.id : null;
+      if (owner !== customerId) return null;
+      const detail = [
+        obj.status,
+        obj.cancel_at_period_end && "cancel_at_period_end",
+        obj.cancellation_details?.reason,
+        obj.cancellation_details?.feedback,
+      ]
+        .filter(Boolean)
+        .join(" · ");
+      return { id: event.id, type: event.type, created: event.created, object: String(obj.id), detail };
+    })
+    .filter((e): e is CustomerEvent => e !== null)
+    .slice(0, limit);
 }
